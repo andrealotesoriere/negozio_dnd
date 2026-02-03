@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <title>Gestore Negozi D&D 5e - Avanzato</title>
+    <style>
+        :root {
+            --bg-color: #f4e7d3;
+            --panel-bg: #fffaf0;
+            --border-color: #5c4033;
+            --header-color: #8b0000;
+            --highlight: #d2b48c;
+        }
+        body { font-family: 'Book Antiqua', 'Palatino Linotype', serif; background-color: var(--bg-color); color: #332b1d; padding: 20px; }
+        .container { max-width: 1000px; margin: auto; background: var(--panel-bg); padding: 40px; border-radius: 8px; border: 3px double var(--border-color); box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+        
+        h1, h2 { text-align: center; color: var(--header-color); border-bottom: 2px solid var(--border-color); padding-bottom: 10px; }
+        
+        .controls { display: flex; gap: 20px; justify-content: center; margin-bottom: 30px; flex-wrap: wrap; background: #faebd7; padding: 15px; border-radius: 8px; border: 1px solid var(--border-color); }
+        
+        .control-group { display: flex; flex-direction: column; min-width: 200px; }
+        label { font-weight: bold; margin-bottom: 5px; color: #4a3b2a; }
+        select { padding: 8px; font-size: 16px; border: 1px solid var(--border-color); background: #fff; font-family: inherit; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        thead { background-color: var(--header-color); color: white; }
+        th, td { border: 1px solid #d2b48c; padding: 10px; text-align: left; }
+        tr:nth-child(even) { background-color: #fdf5e6; }
+        tr:hover { background-color: #ffe4b5; }
+        
+        .price-col { text-align: right; font-weight: bold; color: #8b0000; width: 150px; }
+        .cat-header { background-color: #deb887; font-weight: bold; text-align: center; text-transform: uppercase; letter-spacing: 1px; }
+        
+        .note { font-size: 0.9em; font-style: italic; text-align: center; margin-top: 20px; color: #666; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Emporio del Dungeon Master</h1>
+    <p style="text-align:center;">Seleziona il tipo di negozio e il livello economico della regione.</p>
+    
+    <div class="controls">
+        <div class="control-group">
+            <label for="shopSelect">Tipo di Negozio:</label>
+            <select id="shopSelect" onchange="updateShop()">
+                <option value="">-- Seleziona --</option>
+                <option value="general">Emporio / Merci Generali</option>
+                <option value="blacksmith">Fabbro & Armeria</option>
+                <option value="fletcher">Arciere / Cacciatore</option>
+                <option value="leather">Conceria / Pellame</option>
+                <option value="temple">Tempio / Articoli Religiosi</option>
+                <option value="arcane">Arcano / Negozio di Magia</option>
+                <option value="alchemist">Alchimista / Pozioni</option>
+                <option value="stables">Stalle & Veicoli</option>
+                <option value="jeweler">Gioielliere / Gemme</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label for="priceLevel">Livello Economico:</label>
+            <select id="priceLevel" onchange="updateShop()">
+                <option value="0">Economico (Prezzi Bassi)</option>
+                <option value="1" selected>Normale (Standard)</option>
+                <option value="2">Costoso (Inflazione/Lusso)</option>
+            </select>
+        </div>
+    </div>
+
+    <div id="shopDisplay">
+        <table id="itemTable" style="display:none;">
+            <thead>
+                <tr>
+                    <th>Oggetto</th>
+                    <th class="price-col">Prezzo (mo)</th>
+                </tr>
+            </thead>
+            <tbody id="itemList"></tbody>
+        </table>
+    </div>
+    
+    <p class="note">Tutti i prezzi sono espressi in Monete d'Oro (mo). 1 mo = 10 ma = 100 mr.<br>Dati estratti dal "D&D Shop Catalog V-1.8".</p>
+</div>
+
+<script>
+/* Struttura Prezzi: [Economico, Normale, Costoso]
+   Tutti i valori sono convertiti in MO (Gold Pieces).
+   Esempio: 5 monete argento = 0.5
+*/
+
+const catalog = {
+    general: {
+        "Attrezzatura da Avventura": [
+            { n: "Zaino", p: [1, 2, 3] },
+            { n: "Sacco a pelo (Giaciglio)", p: [0.7, 1, 2] },
+            { n: "Coperta", p: [0.3, 0.5, 0.8] },
+            { n: "Candela", p: [0.01, 0.01, 0.02] },
+            { n: "Corda di Canapa (15m)", p: [0.7, 1, 2] },
+            { n: "Corda di Seta (15m)", p: [7, 10, 15] },
+            { n: "Piede di Porco", p: [1, 2, 3] },
+            { n: "Razioni (1 giorno)", p: [0.3, 0.5, 0.8] },
+            { n: "Acciarino e Pietra Focaia", p: [0.3, 0.5, 0.8] },
+            { n: "Fiaschetta o Boccale", p: [0.01, 0.02, 0.03] },
+            { n: "Otre (Acqua)", p: [0.1, 0.2, 0.3] },
+            { n: "Lanterna con schermo", p: [3, 5, 8] },
+            { n: "Lanterna cieca", p: [7, 10, 15] },
+            { n: "Olio (ampolla)", p: [0.07, 0.1, 0.2] },
+            { n: "Lucchetto", p: [7, 10, 15] },
+            { n: "Specchio in acciaio", p: [3, 5, 8] },
+            { n: "Sapone", p: [0.01, 0.02, 0.03] },
+            { n: "Tenda (2 persone)", p: [1, 2, 3] }
+        ],
+        "Strumenti": [
+            { n: "Strumenti da Cuoco", p: [0.7, 1, 5] },
+            { n: "Strumenti da Falegname", p: [6, 8, 12] },
+            { n: "Strumenti da Tessitore", p: [0.7, 1, 2] }
+        ]
+    },
+    blacksmith: {
+        "Armi Semplici": [
+            { n: "Pugnale", p: [1, 2, 3] },
+            { n: "Ascia", p: [3, 5, 8] },
+            { n: "Giavellotto", p: [0.3, 0.5, 0.8] },
+            { n: "Martello Leggero", p: [1, 2, 3] },
+            { n: "Mazza", p: [3, 5, 8] },
+            { n: "Falcetto", p: [0.7, 1, 2] },
+            { n: "Lancia", p: [0.7, 1, 2] }
+        ],
+        "Armi da Guerra": [
+            { n: "Ascia da Battaglia", p: [7, 10, 15] },
+            { n: "Mazzafrusto", p: [7, 10, 15] },
+            { n: "Glaive (Falcione)", p: [15, 20, 30] },
+            { n: "Grande Ascia", p: [22, 30, 45] },
+            { n: "Spadone", p: [38, 50, 75] },
+            { n: "Alabarda", p: [15, 20, 30] },
+            { n: "Spada Lunga", p: [11, 15, 22] },
+            { n: "Maglio", p: [7, 10, 15] },
+            { n: "Morningstar", p: [11, 15, 22] },
+            { n: "Stocco", p: [18, 25, 38] },
+            { n: "Scimitarra", p: [18, 25, 38] },
+            { n: "Spada Corta", p: [7, 10, 15] },
+            { n: "Tridente", p: [3, 5, 8] },
+            { n: "Martello da Guerra", p: [11, 15, 22] }
+        ],
+        "Armature Pesanti & Medie": [
+            { n: "Giaco di Maglia (Chain Shirt)", p: [38, 50, 75] },
+            { n: "Corazza a Scaglie (Scale Mail)", p: [38, 50, 75] },
+            { n: "Corazza di Piastre (Breastplate)", p: [300, 400, 600] },
+            { n: "Mezza Armatura (Half Plate)", p: [562, 750, 1125] },
+            { n: "Corazza ad Anelli (Ring Mail)", p: [22, 30, 45] },
+            { n: "Cotta di Maglia (Chain Mail)", p: [56, 75, 113] },
+            { n: "Corazza di Bande (Splint)", p: [150, 200, 300] },
+            { n: "Armatura Completa (Plate)", p: [1125, 1500, 2250] },
+            { n: "Scudo", p: [7, 10, 15] }
+        ],
+        "Varie": [
+            { n: "Piccone da Minatore", p: [1, 2, 3] },
+            { n: "Chiodi di ferro (10)", p: [0.7, 1, 2] },
+            { n: "Pentola di Ferro", p: [1, 2, 3] },
+            { n: "Strumenti da Fabbro", p: [15, 20, 30] }
+        ]
+    },
+    fletcher: {
+        "Armi a Distanza": [
+            { n: "Balestra Leggera", p: [18, 25, 38] },
+            { n: "Arco Corto", p: [18, 25, 38] },
+            { n: "Balestra a Mano", p: [56, 75, 113] },
+            { n: "Balestra Pesante", p: [38, 50, 75] },
+            { n: "Arco Lungo", p: [38, 50, 75] }
+        ],
+        "Munizioni & Accessori": [
+            { n: "Frecce (20)", p: [0.7, 1, 2] },
+            { n: "Quadrelli da Balestra (20)", p: [0.7, 1, 2] },
+            { n: "Faretra", p: [0.7, 1, 2] },
+            { n: "Custodia per Quadrelli", p: [0.7, 1, 2] }
+        ]
+    },
+    leather: {
+        "Armature Leggere & Medie": [
+            { n: "Cuoio (Leather)", p: [7, 10, 15] },
+            { n: "Cuoio Borchiato (Studded)", p: [33, 45, 68] },
+            { n: "Pelle (Hide)", p: [7, 10, 15] }
+        ],
+        "Altro": [
+            { n: "Fionda", p: [0.07, 0.1, 0.2] },
+            { n: "Otre", p: [0.1, 0.2, 0.3] },
+            { n: "Strumenti da Calzolaio", p: [3, 5, 8] },
+            { n: "Strumenti da Conciatore", p: [3, 5, 8] }
+        ]
+    },
+    temple: {
+        "Servizi & Cure": [
+            { n: "Cura Ferite (Livello 1)", p: [7, 10, 15] },
+            { n: "Ristorare Inferiore (Livello 2)", p: [38, 50, 75] },
+            { n: "Rimuovi Maledizione (Livello 3)", p: [75, 100, 150] },
+            { n: "Rianimare (Revivify)", p: [400, 450, 600] }
+        ],
+        "Oggetti Sacri": [
+            { n: "Simbolo Sacro (Amuleto)", p: [3, 5, 8] },
+            { n: "Simbolo Sacro (Emblema)", p: [3, 5, 8] },
+            { n: "Acqua Santa (ampolla)", p: [18, 25, 38] },
+            { n: "Incenso (blocco)", p: [0.01, 0.02, 0.03] },
+            { n: "Pozione di Guarigione", p: [38, 50, 75] },
+            { n: "Kit da Guaritore", p: [3, 5, 8] },
+            { n: "Libro delle Scritture", p: [18, 25, 38] }
+        ]
+    },
+    alchemist: {
+        "Pozioni & Veleni": [
+            { n: "Pozione di Guarigione", p: [38, 50, 75] },
+            { n: "Acido (fiala)", p: [18, 25, 38] },
+            { n: "Fuoco dell'Alchimista", p: [38, 50, 75] },
+            { n: "Antitossina", p: [38, 50, 75] },
+            { n: "Veleno Base (fiala)", p: [75, 100, 150] }
+        ],
+        "Componenti & Strumenti": [
+            { n: "Borsa Componenti", p: [18, 25, 38] },
+            { n: "Focus Druidico (Vischio)", p: [0.7, 1, 2] },
+            { n: "Kit Erborista", p: [3, 5, 8] },
+            { n: "Ingredienti Comuni", p: [0.2, 0.3, 0.5] },
+            { n: "Ingredienti Non Comuni", p: [0.7, 1, 2] }
+        ]
+    },
+    arcane: {
+        "Focus Arcani": [
+            { n: "Cristallo", p: [7, 10, 15] },
+            { n: "Sfera (Orb)", p: [15, 20, 30] },
+            { n: "Verga (Rod)", p: [7, 10, 15] },
+            { n: "Bastone (Staff)", p: [3, 5, 8] },
+            { n: "Bacchetta (Wand)", p: [7, 10, 15] }
+        ],
+        "Scrittura Magica": [
+            { n: "Inchiostro Arcano (30ml)", p: [7, 10, 15] },
+            { n: "Pergamena (foglio)", p: [0.07, 0.1, 0.2] },
+            { n: "Carta di Riso (foglio)", p: [0.1, 0.2, 0.3] },
+            { n: "Libro degli Incantesimi (Vuoto)", p: [38, 50, 75] }
+        ]
+    },
+    stables: {
+        "Animali": [
+            { n: "Mulo / Asino", p: [6, 8, 12] },
+            { n: "Cavallo da Tiro", p: [38, 50, 75] },
+            { n: "Cavallo da Galoppo", p: [56, 75, 113] },
+            { n: "Cavallo da Guerra", p: [280, 400, 600] },
+            { n: "Pony", p: [22, 30, 45] },
+            { n: "Mastino", p: [18, 25, 38] }
+        ],
+        "Veicoli & Accessori": [
+            { n: "Carro", p: [11, 15, 23] },
+            { n: "Carrozza", p: [70, 100, 150] },
+            { n: "Sella da Galoppo", p: [7, 10, 15] },
+            { n: "Sella da Guerra", p: [15, 20, 30] },
+            { n: "Borse da Sella", p: [3, 4, 6] },
+            { n: "Stalla (per giorno)", p: [0.3, 0.5, 0.8] },
+            { n: "Mangime (per giorno)", p: [0.03, 0.05, 0.08] }
+        ]
+    },
+    jeweler: {
+        "Gemme": [
+            { n: "Gemma da 10 mo (Agata, Malachite)", p: [7, 10, 15] },
+            { n: "Gemma da 50 mo (Quarzo, Onice)", p: [35, 50, 75] },
+            { n: "Gemma da 100 mo (Ambra, Giada)", p: [75, 100, 150] },
+            { n: "Gemma da 500 mo (Topazio, Perla)", p: [375, 500, 750] },
+            { n: "Gemma da 1000 mo (Opale, Zaffiro)", p: [750, 1000, 1500] },
+            { n: "Diamante (per Revivify)", p: [225, 300, 450] } // Prezzo stimato per componente
+        ],
+        "Gioielli": [
+            { n: "Anello con Sigillo", p: [3, 5, 8] },
+            { n: "Amuleto Squisito", p: [3, 5, 8] },
+            { n: "Strumenti da Gioielliere", p: [18, 25, 38] }
+        ]
+    }
+};
+
+function formatPrice(val) {
+    // Formatta il prezzo: se < 1 mostra decimali, se intero mostra intero
+    if (val >= 1) return val + " mo";
+    return val + " mo (" + (val * 10).toFixed(0) + " ma)";
+}
+
+function updateShop() {
+    const shopType = document.getElementById('shopSelect').value;
+    const priceIdx = parseInt(document.getElementById('priceLevel').value);
+    const table = document.getElementById('itemTable');
+    const list = document.getElementById('itemList');
+    
+    list.innerHTML = "";
+    
+    if (shopType && catalog[shopType]) {
+        table.style.display = "table";
+        const categories = catalog[shopType];
+        
+        // Loop attraverso le categorie (es. "Armi Semplici", "Armi da Guerra")
+        for (const [category, items] of Object.entries(categories)) {
+            // Aggiungi intestazione categoria
+            list.innerHTML += `<tr><td colspan="2" class="cat-header">${category}</td></tr>`;
+            
+            // Loop oggetti
+            items.forEach(item => {
+                const price = item.p[priceIdx]; // Seleziona prezzo in base all'indice (0, 1, 2)
+                const displayPrice = formatPrice(price);
+                
+                const row = `
+                    <tr>
+                        <td>${item.n}</td>
+                        <td class="price-col">${displayPrice}</td>
+                    </tr>
+                `;
+                list.innerHTML += row;
+            });
+        }
+    } else {
+        table.style.display = "none";
+    }
+}
+</script>
+
+</body>
+</html>
